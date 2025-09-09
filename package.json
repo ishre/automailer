@@ -9,6 +9,7 @@
     "lint": "eslint",
     "postinstall": "prisma generate",
     "migrate": "node scripts/migrate-to-postgres.js",
+    "setup-neon": "node scripts/setup-neon.js",
     "db:push": "prisma db push"
   },
   "dependencies": {
