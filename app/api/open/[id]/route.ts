@@ -9,10 +9,10 @@ const transparentPng = Buffer.from(
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const contactId = params.id
+    const { id: contactId } = await params
 
     if (!contactId) {
       return new NextResponse(transparentPng, {

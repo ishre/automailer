@@ -67,7 +67,7 @@ export default function DashboardPage() {
     // Poll for status updates every 5 seconds
     const interval = setInterval(fetchContacts, 5000)
     return () => clearInterval(interval)
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchContacts = async () => {
     try {

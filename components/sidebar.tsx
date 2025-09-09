@@ -5,11 +5,9 @@ import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import {
   NavigationMenu,
-  NavigationMenuContent,
   NavigationMenuItem,
   NavigationMenuLink,
   NavigationMenuList,
-  NavigationMenuTrigger,
 } from "@/components/ui/navigation-menu"
 import { LayoutDashboard, Upload, Settings } from "lucide-react"
 
@@ -48,8 +46,9 @@ export function Sidebar() {
             
             return (
               <NavigationMenuItem key={item.title} className="w-full">
-                <Link href={item.href} legacyBehavior passHref>
-                  <NavigationMenuLink
+                <NavigationMenuLink asChild>
+                  <Link
+                    href={item.href}
                     className={cn(
                       "flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors w-full",
                       isActive
@@ -59,8 +58,8 @@ export function Sidebar() {
                   >
                     <Icon className="h-5 w-5" />
                     <span>{item.title}</span>
-                  </NavigationMenuLink>
-                </Link>
+                  </Link>
+                </NavigationMenuLink>
               </NavigationMenuItem>
             )
           })}
