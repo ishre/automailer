@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -11,14 +8,40 @@ datasource db {
 }
 
 model Contact {
-  id        String   @id @default(cuid())
-  name      String
-  email     String
-  company   String?
-  role      String?
-  status    String   @default("Not Sent")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String    @id @default(cuid())
+  name            String
+  email           String
+  company         String?
+  role            String?
+  status          String    @default("Not Sent")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  emailOpened     Boolean   @default(false)
+  ipAddress       String?
+  lastOpenedAt    DateTime?
+  openCount       Int       @default(0)
+  openedAt        DateTime?
+  trackingPixelId String?   @unique
+  userAgent       String?
+  
+  // AI Draft Generation Fields
+  draftSubject    String?
+  draftBody       String?
+  draftStatus     String?   @default("Not Generated") // Not Generated, Generating, Generated, Failed
+  draftGeneratedAt DateTime?
+  draftError      String?
 
   @@map("contacts")
+}
+
+model Settings {
+  id             String   @id @default("default")
+  emailUser      String?
+  emailSignature String?
+  followUpDays   Int?     @default(7)
+  notifyOpens    Boolean  @default(true)
+  profileName    String?
+  updatedAt      DateTime @updatedAt
+
+  @@map("settings")
 }
