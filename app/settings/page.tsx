@@ -12,8 +12,10 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [emailUser, setEmailUser] = useState("")
+  const [emailDisplayName, setEmailDisplayName] = useState("")
   const [emailSignature, setEmailSignature] = useState("")
-  const [followUpDays, setFollowUpDays] = useState(7)
+  const [followUp1Minutes, setFollowUp1Minutes] = useState(1440)
+  const [followUp2Minutes, setFollowUp2Minutes] = useState(4320)
   const [notifyOpens, setNotifyOpens] = useState(true)
   const [profileName, setProfileName] = useState("")
 
@@ -25,8 +27,10 @@ export default function SettingsPage() {
           const s = await res.json()
           if (s) {
             setEmailUser(s.emailUser || "")
+            setEmailDisplayName(s.emailDisplayName || "")
             setEmailSignature(s.emailSignature || "")
-            setFollowUpDays(s.followUpDays ?? 7)
+            setFollowUp1Minutes(s.followUp1Minutes ?? 1440)
+            setFollowUp2Minutes(s.followUp2Minutes ?? 4320)
             setNotifyOpens(s.notifyOpens ?? true)
             setProfileName(s.profileName || "")
           }
@@ -47,7 +51,7 @@ export default function SettingsPage() {
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emailUser, emailSignature, followUpDays, notifyOpens, profileName })
+        body: JSON.stringify({ emailUser, emailDisplayName, emailSignature, followUp1Minutes, followUp2Minutes, notifyOpens, profileName })
       })
       if (res.ok) {
         toast.success("Settings saved")
@@ -78,6 +82,11 @@ export default function SettingsPage() {
                 <Label className="text-sm text-gray-600">Gmail Address</Label>
                 <Input value={emailUser} onChange={(e) => setEmailUser(e.target.value)} placeholder="you@example.com" />
               </div>
+              <div className="space-y-1">
+                <Label className="text-sm text-gray-600">Display Name</Label>
+                <Input value={emailDisplayName} onChange={(e) => setEmailDisplayName(e.target.value)} placeholder="Your Name" />
+                <p className="text-xs text-gray-500">Shows as &quot;Display Name &lt;email@example.com&gt;&quot; in sent emails</p>
+              </div>
               <p className="text-xs text-gray-500">Uses environment variables EMAIL_USER and EMAIL_APP_PASSWORD to send mail.</p>
             </CardContent>
           </Card>
@@ -98,8 +107,14 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-1">
-                <Label className="text-sm text-gray-600">Follow-up after (days)</Label>
-                <Input type="number" min={1} value={followUpDays} onChange={(e) => setFollowUpDays(parseInt(e.target.value || "7", 10))} />
+                <Label className="text-sm text-gray-600">First Follow-up (minutes)</Label>
+                <Input type="number" min={1} value={followUp1Minutes} onChange={(e) => setFollowUp1Minutes(parseInt(e.target.value || "1440", 10))} />
+                <p className="text-xs text-gray-500">Default: 1440 minutes (24 hours)</p>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-sm text-gray-600">Second Follow-up (minutes)</Label>
+                <Input type="number" min={1} value={followUp2Minutes} onChange={(e) => setFollowUp2Minutes(parseInt(e.target.value || "4320", 10))} />
+                <p className="text-xs text-gray-500">Default: 4320 minutes (72 hours)</p>
               </div>
               <label className="inline-flex items-center gap-2 text-sm text-gray-700">
                 <input type="checkbox" checked={notifyOpens} onChange={(e) => setNotifyOpens(e.target.checked)} className="h-4 w-4" />

@@ -8,6 +8,33 @@ export async function GET() {
       orderBy: {
         createdAt: "desc",
       },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        company: true,
+        role: true,
+        status: true,
+        emailOpened: true,
+        openedAt: true,
+        openCount: true,
+        lastOpenedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        draftSubject: true,
+        draftBody: true,
+        draftStatus: true,
+        draftGeneratedAt: true,
+        draftError: true,
+        // follow-up fields
+        followUpStage: true,
+        originalEmailSubject: true,
+        followUp1SentAt: true,
+        followUp2SentAt: true,
+        nextFollowUpAt: true,
+        followUpsCompleted: true,
+        stopFollowUpsManually: true,
+      }
     })
 
     console.log("📋 Contacts API called - returning", contacts.length, "contacts")

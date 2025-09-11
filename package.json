@@ -10,6 +10,8 @@
     "postinstall": "prisma generate",
     "migrate": "node scripts/migrate-to-postgres.js",
     "setup-neon": "node scripts/setup-neon.js",
+    "setup-cron": "node scripts/setup-cron.js",
+    "test-followups": "node scripts/test-followups.js",
     "db:push": "prisma db push"
   },
   "dependencies": {
@@ -27,6 +29,7 @@
     "framer-motion": "^12.23.12",
     "lucide-react": "^0.543.0",
     "next": "15.5.2",
+    "next-auth": "^4.24.11",
     "next-themes": "^0.4.6",
     "nodemailer": "^7.0.6",
     "papaparse": "^5.5.3",

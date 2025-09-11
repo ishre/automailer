@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Bell, UserCircle2, LayoutDashboard, Upload, Settings } from "lucide-react"
 import { useEffect, useState } from "react"
+import { signOut } from "next-auth/react"
 
 export function Header() {
   const pathname = usePathname()
@@ -68,6 +69,13 @@ export function Header() {
           <button className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-200 px-2.5 hover:bg-gray-50">
             <UserCircle2 className="h-4 w-4 text-gray-600" />
             <span className="text-xs text-gray-700">{displayName || 'You'}</span>
+          </button>
+          <button
+            onClick={() => signOut({ callbackUrl: "/api/auth/signin" })}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-200 px-2.5 hover:bg-gray-50 text-xs text-gray-700"
+            title="Log out"
+          >
+            Logout
           </button>
         </div>
       </div>

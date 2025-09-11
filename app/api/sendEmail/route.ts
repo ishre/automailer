@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { createTrackingPixel } from "@/lib/tracking"
-import nodemailer from "nodemailer"
+import nodemailer, { type SentMessageInfo, type SendMailOptions } from "nodemailer"
 import path from "path"
 import fs from "fs"
 
@@ -53,12 +53,19 @@ export async function POST(request: NextRequest) {
     `
 
     // Email options
-    const mailOptions = {
-      from: process.env.EMAIL_USER,
+    // Load settings for display name and signature
+    const settings = await prisma.settings.findUnique({ where: { id: "default" } })
+    const fromAddress = settings?.emailDisplayName && process.env.EMAIL_USER
+      ? `${settings.emailDisplayName} <${process.env.EMAIL_USER}>`
+      : process.env.EMAIL_USER
+    const signature = settings?.emailSignature ? `\n\n${settings.emailSignature}` : ''
+
+    const mailOptions: SendMailOptions = {
+      from: fromAddress || undefined,
       to: to,
       subject: subject,
       html: htmlBody,
-      text: body, // Plain text fallback
+      text: body + signature, // Plain text fallback with signature
       attachments: [
         {
           filename: "resume.pdf",
@@ -69,13 +76,38 @@ export async function POST(request: NextRequest) {
     }
 
     // Send email
-    await transporter.sendMail(mailOptions)
+    const info: SentMessageInfo = await transporter.sendMail(mailOptions)
 
-    // Update contact status to "Sent"
+    // Update contact status to "Sent" and record original sent time.
+    // Schedule follow-up 1 using settings
+    const now = new Date()
+    
+    // Use existing settings for follow-up timing
+    const followUp1Minutes = settings?.followUp1Minutes ?? 1440 // Default to 24 hours
+    const followUp1At = new Date(now.getTime() + followUp1Minutes * 60 * 1000)
+    
     await prisma.contact.update({
       where: { id: contactId },
-      data: { status: "Sent" },
+      data: { 
+        status: "Sent",
+        originalSentAt: now,
+        lastEmailSentAt: now,
+        followUpStage: 0, // Reset to initial stage
+        nextFollowUpAt: followUp1At,
+        originalEmailSubject: subject, // Store original subject for follow-ups
+        lastEmailMessageId: typeof info.messageId === 'string' ? info.messageId : null
+      },
     })
+
+    // Create email log entry for initial email
+    await prisma.emailLog.create({
+      data: {
+        contactId,
+        type: "Initial",
+        sentAt: now,
+      },
+    })
+
 
     return NextResponse.json({
       message: "Email sent successfully",

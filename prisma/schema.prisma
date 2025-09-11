@@ -14,8 +14,13 @@ model Contact {
   company         String?
   role            String?
   status          String    @default("Not Sent")
+  originalSentAt  DateTime?
+  lastEmailSentAt DateTime?
+  followUpStage   Int       @default(0) // 0=initial, 1=followup1 sent, 2=followup2 sent
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+  
+  // Email tracking
   emailOpened     Boolean   @default(false)
   ipAddress       String?
   lastOpenedAt    DateTime?
@@ -24,12 +29,26 @@ model Contact {
   trackingPixelId String?   @unique
   userAgent       String?
   
-  // AI Draft Generation Fields
+  // AI Draft Generation
   draftSubject    String?
   draftBody       String?
-  draftStatus     String?   @default("Not Generated") // Not Generated, Generating, Generated, Failed
+  draftStatus     String?   @default("Not Generated")
   draftGeneratedAt DateTime?
   draftError      String?
+
+  // Follow-up system
+  originalEmailSubject   String?   // Store original email subject for follow-ups
+  followUp1SentAt        DateTime?
+  followUp2SentAt        DateTime?
+  nextFollowUpAt         DateTime?
+  followUpsCompleted     Boolean   @default(false)
+  stopFollowUpsManually  Boolean   @default(false)
+  lastEmailMessageId     String?
+  replyDetectedAt        DateTime?
+  lastFollowUpError      String?
+
+  // Relations
+  emailLogs       EmailLog[]
 
   @@map("contacts")
 }
@@ -37,11 +56,34 @@ model Contact {
 model Settings {
   id             String   @id @default("default")
   emailUser      String?
+  emailDisplayName String?
   emailSignature String?
-  followUpDays   Int?     @default(7)
+  followUp1Minutes Int? @default(1440) // 24 hours
+  followUp2Minutes Int? @default(4320) // 72 hours
+  businessStartHour Int?  @default(9)
+  businessEndHour   Int?  @default(17)
+  businessTimezone  String? @default("America/Los_Angeles")
+  followUpsEnabled  Boolean @default(true)
   notifyOpens    Boolean  @default(true)
   profileName    String?
   updatedAt      DateTime @updatedAt
 
   @@map("settings")
+}
+
+enum EmailType {
+  Initial
+  FollowUp1
+  FollowUp2
+}
+
+model EmailLog {
+  id         String    @id @default(cuid())
+  contactId  String
+  contact    Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  type       EmailType
+  sentAt     DateTime  @default(now())
+
+  @@index([contactId])
+  @@map("email_logs")
 }

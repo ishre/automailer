@@ -14,8 +14,9 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { SendEmailDialog } from "@/components/send-email-dialog"
-import { Send, PieChart, Users, Mail, MessageSquare, Plus, Download, Filter, Search, Wand2, Eye, Loader2, AlertCircle, CheckCircle, X } from "lucide-react"
+import { Send, PieChart, Users, Mail, MessageSquare, Plus, Download, Filter, Search, Wand2, Eye, Loader2, AlertCircle, CheckCircle, X, Repeat } from "lucide-react"
 import { toast } from "sonner"
+import { ContactTimeline } from "@/components/timeline"
 
 interface Contact {
   id: string
@@ -36,6 +37,14 @@ interface Contact {
   draftStatus: string | null
   draftGeneratedAt: string | null
   draftError: string | null
+  // Follow-up fields
+  followUpStage: number
+  originalEmailSubject: string | null
+  followUp1SentAt: string | null
+  followUp2SentAt: string | null
+  nextFollowUpAt: string | null
+  followUpsCompleted: boolean
+  stopFollowUpsManually: boolean
 }
 
 const getStatusBadgeVariant = (status: string) => {
@@ -91,16 +100,23 @@ export default function DashboardPage() {
   const pageSize = 10
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [isBulkSending, setIsBulkSending] = useState(false)
+  const [isBulkAIDraftSending, setIsBulkAIDraftSending] = useState(false)
   
   // Draft generation state
   const [generatingDrafts, setGeneratingDrafts] = useState<Set<string>>(new Set())
   const [previewContact, setPreviewContact] = useState<Contact | null>(null)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
   const [sendingDraft, setSendingDraft] = useState<string | null>(null)
+  const [timelineContact, setTimelineContact] = useState<Contact | null>(null)
+  const [isTimelineOpen, setIsTimelineOpen] = useState(false)
+  const [sendingFollowUp, setSendingFollowUp] = useState<string | null>(null)
+  const [sendingBulkFollowUp, setSendingBulkFollowUp] = useState(false)
 
   useEffect(() => {
     fetchContacts()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Realtime removed; consider Server-Sent Events or periodic light refresh
 
   const fetchContacts = async () => {
     try {
@@ -127,11 +143,10 @@ export default function DashboardPage() {
         if (contacts.length > 0) {
           newContacts.forEach((newContact: Contact) => {
             const oldContact = contacts.find((c: Contact) => c.id === newContact.id)
-            if (oldContact && oldContact.status !== newContact.status) {
-              console.log(`🔄 Status change detected: ${oldContact.name} ${oldContact.status} → ${newContact.status}`)
-              
-              if (newContact.status === "Opened" && !toastShown.has(newContact.id)) {
-                console.log(`🎉 Showing toast for ${newContact.name}`)
+            if (oldContact) {
+              // Check for email opens
+              if (oldContact.status !== newContact.status && newContact.status === "Opened" && !toastShown.has(newContact.id)) {
+                console.log(`🎉 Showing open toast for ${newContact.name}`)
                 toast.success(`🎉 ${newContact.name} opened your email`, {
                   duration: 3000,
                 })
@@ -150,6 +165,32 @@ export default function DashboardPage() {
                     return newSet
                   })
                 }, 2000)
+              }
+
+              // Check for follow-up sends
+              if (oldContact.followUp1SentAt !== newContact.followUp1SentAt && newContact.followUp1SentAt && !toastShown.has(`${newContact.id}-followup1`)) {
+                console.log(`📧 Follow-up 1 sent to ${newContact.name}`)
+                toast.success(`📧 Follow-up 1 sent to ${newContact.name}`, {
+                  duration: 3000,
+                })
+                setToastShown(prev => new Set(prev).add(`${newContact.id}-followup1`))
+              }
+
+              if (oldContact.followUp2SentAt !== newContact.followUp2SentAt && newContact.followUp2SentAt && !toastShown.has(`${newContact.id}-followup2`)) {
+                console.log(`📧 Follow-up 2 sent to ${newContact.name}`)
+                toast.success(`📧 Follow-up 2 sent to ${newContact.name}`, {
+                  duration: 3000,
+                })
+                setToastShown(prev => new Set(prev).add(`${newContact.id}-followup2`))
+              }
+
+              // Check for replies
+              if (oldContact.status !== newContact.status && newContact.status === "Replied" && !toastShown.has(`${newContact.id}-reply`)) {
+                console.log(`💬 Reply received from ${newContact.name}`)
+                toast.success(`💬 Reply received from ${newContact.name}`, {
+                  duration: 5000,
+                })
+                setToastShown(prev => new Set(prev).add(`${newContact.id}-reply`))
               }
             }
           })
@@ -294,7 +335,7 @@ export default function DashboardPage() {
         const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
         const trackingPixel = `<img src="${baseUrl}/api/open/${contact.id}.png" width="1" height="1" style="display:none;" />`
         const subject = `Application for opportunities at ${contact.company || 'your company'}`
-        const body = `Dear ${contact.name},\n\nI hope this email finds you well. I am writing to express my interest in exploring opportunities at ${contact.company || 'your company'}.\n\nI am a passionate professional with a strong background in technology and a keen interest in contributing to innovative projects. I believe my skills and experience would be a valuable addition to your team.\n\nI have attached my resume for your review and would welcome the opportunity to discuss how I can contribute to ${(contact.company || 'your company')}'s continued success.\n\nThank you for your time and consideration. I look forward to hearing from you.\n\nBest regards,\n[Your Name]\n\n${trackingPixel}`
+        const body = `Dear ${contact.name},\n\nI hope this email finds you well. I am writing to express my interest in exploring opportunities at ${contact.company || 'your company'}.\n\nI am a passionate professional with a strong background in technology and a keen interest in contributing to innovative projects. I believe my skills and experience would be a valuable addition to your team.\n\nI have attached my resume for your review and would welcome the opportunity to discuss how I can contribute to ${(contact.company || 'your company')}'s continued success.\n\nThank you for your time and consideration. I look forward to hearing from you.\n\nBest regards,\nShreyash R Dubey\n\n${trackingPixel}`
         await fetch('/api/sendEmail', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -309,6 +350,40 @@ export default function DashboardPage() {
       toast.error('Bulk send failed')
     } finally {
       setIsBulkSending(false)
+    }
+  }
+
+  const handleBulkSendAIDrafts = async () => {
+    if (selectedIds.size === 0) return
+    setIsBulkAIDraftSending(true)
+    try {
+      const selectedContacts = contacts.filter(c => selectedIds.has(c.id))
+      const eligible = selectedContacts.filter(c => c.draftStatus === 'Generated' && !!c.draftSubject && !!c.draftBody)
+      if (eligible.length === 0) {
+        toast.error('No selected contacts have AI drafts ready')
+        return
+      }
+      for (const contact of eligible) {
+        const res = await fetch('/api/sendEmail', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contactId: contact.id, to: contact.email, subject: contact.draftSubject, body: contact.draftBody })
+        })
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}))
+          console.error('Bulk AI send failed for', contact.id, err)
+        }
+        // slight delay to avoid rapid bursts
+        await new Promise(r => setTimeout(r, 150))
+      }
+      toast.success(`Sent AI drafts to ${eligible.length} contact(s)`) 
+      setSelectedIds(new Set())
+      fetchContacts()
+    } catch (e) {
+      console.error(e)
+      toast.error('Bulk AI Draft send failed')
+    } finally {
+      setIsBulkAIDraftSending(false)
     }
   }
 
@@ -462,6 +537,68 @@ export default function DashboardPage() {
     }
   }
 
+  // Follow-up functions
+  const handleSendFollowUp = async (contact: Contact, stage: 1 | 2) => {
+    setSendingFollowUp(contact.id)
+    
+    try {
+      const response = await fetch('/api/followup/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contactId: contact.id, stage })
+      })
+
+      const result = await response.json()
+      
+      if (response.ok) {
+        toast.success(`Follow-up ${stage} sent to ${contact.name}`)
+        fetchContacts() // Refresh to show updated status
+      } else {
+        toast.error(result.message || `Failed to send follow-up ${stage}`)
+      }
+    } catch (error) {
+      console.error('Error sending follow-up:', error)
+      toast.error('Failed to send follow-up')
+    } finally {
+      setSendingFollowUp(null)
+    }
+  }
+
+  const handleBulkFollowUp = async (stage: 1 | 2) => {
+    if (selectedIds.size === 0) {
+      toast.error('Please select contacts to send follow-ups to')
+      return
+    }
+
+    setSendingBulkFollowUp(true)
+    
+    try {
+      const response = await fetch('/api/followup/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          contactIds: Array.from(selectedIds), 
+          stage 
+        })
+      })
+
+      const result = await response.json()
+      
+      if (response.ok) {
+        toast.success(`Bulk follow-up ${stage} sent to ${result.stats.sent} contacts`)
+        setSelectedIds(new Set()) // Clear selection
+        fetchContacts() // Refresh to show updated status
+      } else {
+        toast.error(result.message || `Failed to send bulk follow-up ${stage}`)
+      }
+    } catch (error) {
+      console.error('Error sending bulk follow-up:', error)
+      toast.error('Failed to send bulk follow-up')
+    } finally {
+      setSendingBulkFollowUp(false)
+    }
+  }
+
   return (
     <div className="p-8">
       <div className="max-w-7xl mx-auto">
@@ -541,6 +678,27 @@ export default function DashboardPage() {
                   <Button variant="outline" className="h-8 px-3 text-xs">
                     <Download className="h-3 w-3 mr-1" /> Export
                   </Button>
+                  <Button 
+                    variant="outline" 
+                    className="h-8 px-3 text-xs"
+                    onClick={async () => {
+                      try {
+                        const response = await fetch('/api/followups', { method: 'POST' })
+                        const result = await response.json()
+                        if (response.ok) {
+                          toast.success(`Processed ${result.stats.processed} contacts, sent ${result.stats.sent} follow-ups`)
+                          fetchContacts()
+                        } else {
+                          toast.error('Failed to process follow-ups')
+                        }
+                      } catch (error) {
+                        console.error('Error processing follow-ups:', error)
+                        toast.error('Failed to process follow-ups')
+                      }
+                    }}
+                  >
+                    <Repeat className="h-3 w-3 mr-1" /> Process Follow-ups
+                  </Button>
                 </div>
               </CardTitle>
             </CardHeader>
@@ -555,9 +713,16 @@ export default function DashboardPage() {
                     className="w-full pl-8 pr-3 h-9 rounded-lg border border-gray-200 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                   />
                 </div>
-                <Button variant="outline" className="h-9">
-                  <Filter className="h-4 w-4 mr-2" /> Filters
-                </Button>
+                {/* Quick filters */}
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" className="h-9" onClick={() => { setQuery(""); setSortKey("createdAt"); setSortDir("desc"); }}>
+                    <Filter className="h-4 w-4 mr-2" /> Reset
+                  </Button>
+                  <Button variant="outline" className="h-9" onClick={() => setQuery("Opened")}>
+                    Recently Opened
+                  </Button>
+                  <Button variant="outline" className="h-9" onClick={() => setQuery("pending follow-ups")}>Pending F/Us</Button>
+                </div>
               </div>
               {selectedIds.size > 0 && (
                 <div className="flex items-center justify-between mb-3 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2">
@@ -566,9 +731,18 @@ export default function DashboardPage() {
                     <Button onClick={handleBulkSend} disabled={isBulkSending} className="h-8 px-3 text-xs bg-indigo-600 hover:bg-indigo-700 text-white">
                       {isBulkSending ? 'Sending…' : 'Bulk Send'}
                     </Button>
+                    <Button onClick={handleBulkSendAIDrafts} disabled={isBulkAIDraftSending} className="h-8 px-3 text-xs bg-green-600 hover:bg-green-700 text-white">
+                      {isBulkAIDraftSending ? 'Sending AI…' : 'Bulk Send AI Drafts'}
+                    </Button>
                     <Button onClick={generateBulkDrafts} disabled={Array.from(selectedIds).some(id => generatingDrafts.has(id))} className="h-8 px-3 text-xs bg-purple-600 hover:bg-purple-700 text-white">
                       <Wand2 className="h-3 w-3 mr-1" />
                       {Array.from(selectedIds).some(id => generatingDrafts.has(id)) ? 'Generating…' : 'Generate Drafts'}
+                    </Button>
+                    <Button onClick={() => handleBulkFollowUp(1)} disabled={sendingBulkFollowUp} className="h-8 px-3 text-xs bg-orange-600 hover:bg-orange-700 text-white">
+                      {sendingBulkFollowUp ? 'Sending…' : 'Bulk Follow-up 1'}
+                    </Button>
+                    <Button onClick={() => handleBulkFollowUp(2)} disabled={sendingBulkFollowUp} className="h-8 px-3 text-xs bg-red-600 hover:bg-red-700 text-white">
+                      {sendingBulkFollowUp ? 'Sending…' : 'Bulk Follow-up 2'}
                     </Button>
                     <Button variant="outline" className="h-8 px-3 text-xs" onClick={async () => { if (!selectedIds.size) return; if (!confirm(`Delete ${selectedIds.size} selected?`)) return; const res = await fetch('/api/contacts', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: Array.from(selectedIds) }) }); if (res.ok) { toast.success('Deleted'); setSelectedIds(new Set()); fetchContacts(); } else { toast.error('Delete failed'); } }}>Bulk Delete</Button>
                     <Button variant="outline" className="h-8 px-3 text-xs">Bulk Export</Button>
@@ -594,6 +768,7 @@ export default function DashboardPage() {
                     <TableHead onClick={() => setSort("role")} className="text-sm text-gray-600 cursor-pointer select-none">Role {sortKey==="role" ? (sortDir==="asc"?"▲":"▼"):""}</TableHead>
                     <TableHead onClick={() => setSort("status")} className="text-sm text-gray-600 cursor-pointer select-none">Status {sortKey==="status" ? (sortDir==="asc"?"▲":"▼"):""}</TableHead>
                     <TableHead className="text-sm text-gray-600">Draft Status</TableHead>
+                    <TableHead className="text-sm text-gray-600">Follow-ups</TableHead>
                     <TableHead className="text-sm text-gray-600">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -653,6 +828,27 @@ export default function DashboardPage() {
                           <div className={`inline-flex items-center gap-2 px-2 py-1 rounded-full border text-xs font-medium ${getDraftStatusBadge(contact)}`}>
                             {getDraftStatusIcon(contact)}
                             <span>{getDraftStatusText(contact)}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-1 text-xs text-gray-700">
+                            <div>
+                              <span className="font-medium">Stage:</span> {contact.followUpStage || 0} / 2 {contact.followUpsCompleted ? '(done)' : ''}
+                            </div>
+                            {contact.nextFollowUpAt && !contact.followUpsCompleted && !contact.stopFollowUpsManually && (
+                              <div>
+                                <span className="font-medium">Next:</span> {new Date(contact.nextFollowUpAt).toLocaleString()}
+                              </div>
+                            )}
+                            {(contact.followUp1SentAt || contact.followUp2SentAt) && (
+                              <div className="flex gap-2">
+                                {contact.followUp1SentAt && <span>F1: {new Date(contact.followUp1SentAt).toLocaleDateString()}</span>}
+                                {contact.followUp2SentAt && <span>F2: {new Date(contact.followUp2SentAt).toLocaleDateString()}</span>}
+                              </div>
+                            )}
+                            {contact.stopFollowUpsManually && (
+                              <span className="text-red-600">Stopped</span>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -729,7 +925,59 @@ export default function DashboardPage() {
                                 )}
                               </div>
                             )}
+
+                            {/* Timeline button */}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-2 text-xs"
+                              onClick={() => { setTimelineContact(contact); setIsTimelineOpen(true) }}
+                              title="View timeline"
+                            >
+                              Timeline
+                            </Button>
                             
+                            {/* Follow-up controls */}
+                            {contact.followUpStage === 0 && !contact.followUpsCompleted && !contact.stopFollowUpsManually && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 px-2 text-xs bg-orange-100 hover:bg-orange-200 text-orange-700 border-orange-300"
+                                onClick={() => handleSendFollowUp(contact, 1)}
+                                disabled={sendingFollowUp === contact.id}
+                                title="Send Follow-up 1"
+                              >
+                                {sendingFollowUp === contact.id ? 'Sending...' : 'F/Up 1'}
+                              </Button>
+                            )}
+                            {contact.followUpStage === 1 && !contact.followUpsCompleted && !contact.stopFollowUpsManually && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 px-2 text-xs bg-red-100 hover:bg-red-200 text-red-700 border-red-300"
+                                onClick={() => handleSendFollowUp(contact, 2)}
+                                disabled={sendingFollowUp === contact.id}
+                                title="Send Follow-up 2"
+                              >
+                                {sendingFollowUp === contact.id ? 'Sending...' : 'F/Up 2'}
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-2 text-xs"
+                              onClick={async () => {
+                                if (contact.stopFollowUpsManually) return
+                                await fetch('/api/followups/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactId: contact.id }) })
+                                toast.success('Follow-ups stopped')
+                                fetchContacts()
+                              }}
+                              disabled={contact.stopFollowUpsManually || contact.followUpsCompleted}
+                              title={contact.stopFollowUpsManually ? 'Already stopped' : 'Stop follow-ups'}
+                            >
+                              Stop F/Us
+                            </Button>
+
                             {/* Delete Button - Always visible but smaller */}
                             <button
                               onClick={async () => { if (!confirm(`Delete ${contact.name}?`)) return; const res = await fetch('/api/contacts', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [contact.id] }) }); if (res.ok) { toast.success('Deleted'); fetchContacts(); } else { toast.error('Delete failed'); } }}
@@ -846,6 +1094,33 @@ export default function DashboardPage() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Timeline Modal */}
+      {isTimelineOpen && timelineContact && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-semibold text-gray-900">Contact Timeline</h2>
+                <button onClick={() => setIsTimelineOpen(false)} className="text-gray-400 hover:text-gray-600">
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+              <ContactTimeline contact={{
+                name: timelineContact.name,
+                status: timelineContact.status,
+                originalSentAt: (timelineContact as unknown as { originalSentAt?: string | null }).originalSentAt || null,
+                openedAt: timelineContact.openedAt,
+                replyDetectedAt: (timelineContact as unknown as { replyDetectedAt?: string | null }).replyDetectedAt || null,
+                followUp1SentAt: (timelineContact as unknown as { followUp1SentAt?: string | null }).followUp1SentAt || null,
+                followUp2SentAt: (timelineContact as unknown as { followUp2SentAt?: string | null }).followUp2SentAt || null,
+                nextFollowUpAt: (timelineContact as unknown as { nextFollowUpAt?: string | null }).nextFollowUpAt || null,
+                followUpsCompleted: (timelineContact as unknown as { followUpsCompleted?: boolean }).followUpsCompleted || false,
+              }} />
             </div>
           </div>
         </div>

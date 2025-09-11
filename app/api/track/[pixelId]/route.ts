@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@prisma/client"
 
 // 1x1 transparent PNG pixel data
 const TRANSPARENT_PIXEL = Buffer.from(
@@ -117,6 +118,22 @@ export async function GET(
         openCount: updateResult.openCount,
         lastOpenedAt: updateResult.lastOpenedAt
       })
+
+      // Schedule Follow-up 1 after delay (default 24h; overridable via FOLLOWUP_TEST_MINUTES for testing)
+      if (isFirstOpen) {
+        console.log(`🔄 Scheduling follow-up for ${contact.name} (first open)`)
+        const s = await prisma.settings.findUnique({ where: { id: "default" } })
+        const minutes = ((s as unknown as { followUp1Minutes?: number })?.followUp1Minutes ?? 1440)
+        const delayMs = minutes * 60 * 1000
+        const base = new Date(Date.now() + delayMs)
+        console.log(`🔄 Setting nextFollowUpAt to: ${base.toISOString()} (delay: ${delayMs}ms)`)
+        try {
+          await prisma.contact.update({ where: { id: contact.id }, data: ({ nextFollowUpAt: base } as unknown as Prisma.ContactUpdateInput) })
+          console.log(`✅ Successfully scheduled follow-up for ${contact.name}`)
+        } catch (err) {
+          console.error(`❌ Failed to schedule follow-up for ${contact.name}:`, err)
+        }
+      }
     } catch (updateError) {
       console.error(`❌ Failed to update tracking for ${contact.name}:`, updateError)
       console.error(`   Error details:`, updateError)

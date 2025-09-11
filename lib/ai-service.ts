@@ -17,7 +17,7 @@ export interface GeneratedDraft {
 }
 
 export class AIService {
-  private model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
+  private model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash-lite' })
   
   constructor() {
     if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'your-gemini-api-key-here') {
@@ -55,11 +55,74 @@ export class AIService {
     }
   }
 
+  async generateFollowUpDraft(contact: ContactData, stage: 1 | 2): Promise<GeneratedDraft> {
+    if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'your-gemini-api-key-here') {
+      throw new Error('GEMINI_API_KEY not configured.')
+    }
+    const prompt = this.createFollowUpPrompt(contact, stage)
+    const result = await this.model.generateContent(prompt)
+    const response = await result.response
+    const text = response.text()
+    const { subject, body } = this.parseAIResponse(text)
+    return { subject, body }
+  }
+
+  private createFollowUpPrompt(contact: ContactData, stage: 1 | 2): string {
+    const company = contact.company || 'your company'
+    const role = contact.role || 'a relevant role'
+    const tone = stage === 1
+      ? 'a gentle, friendly reminder that acknowledges they might be busy'
+      : 'a final, courteous check-in that leaves the door open for future conversation'
+    const valueAdd = stage === 1
+      ? 'briefly add one new piece of value (recent project result, technical achievement, or relevant experience)'
+      : 'succinctly restate the potential fit in one sentence highlighting proven results without repeating the original message'
+
+    return `You are helping Shreyash Dubey (final year MTech CS student, Smart India Hackathon winner, ex-DRDO intern) write a follow-up email. The original email showcased his full-stack development expertise and quantified achievements.
+
+Generate a distinct follow-up for stage ${stage}.
+
+CONTACT:
+- Name: ${contact.name}
+- Company: ${company}
+- Role: ${role}
+
+SHREYASH'S KEY ASSETS TO REFERENCE:
+- Smart India Hackathon 2023 Winner, Innovation Hackathon 1st Runner Up
+- Zoff Foods: 70% checkout optimization, 35% session duration increase
+- DRDO: Built cybersecurity systems, 23% efficiency improvement
+- TheCyberDelta: 10M+ user engagement, team leadership experience
+- Technical: Python, TypeScript, Next.js, React, Node.js, AI/ML, Cybersecurity
+- Competitive Programming: LeetCode 1600+ rating
+
+REQUIREMENTS:
+1) Keep body under 90 words; be concise and impactful.
+2) Use ${tone}.
+3) ${valueAdd} - choose metrics/achievements most relevant to the role.
+4) Avoid sounding salesy; do not repeat the original email text.
+5) Reference genuine interest in their specific company/role.
+6) Include a clear, low-friction CTA that shows confidence.
+7) Maintain professional tone with subtle confidence from proven track record.
+8) For stage 2: Gracefully position for potential future opportunities.
+
+CRITICAL INSTRUCTIONS:
+- NO placeholders like [mention X] or [company focus] - write complete, ready-to-send content
+- NO academic details like CGPA, university name, or degree specifics
+- Write specific but general statements about the company that apply to most tech companies
+- Focus on technical impact and results rather than credentials
+- Email must be 100% complete and ready to send
+- Sound Ethusiastic
+
+FORMAT EXACTLY:
+SUBJECT: [subject]
+BODY: [full body]
+`
+  }
+
   private createPrompt(contact: ContactData): string {
     const company = contact.company || 'your company'
     const role = contact.role || 'a technical role'
     
-    return `You are an AI assistant helping a final year MTech CSE student write professional job application emails. 
+    return `You are an AI assistant helping Shreyash Dubey, a final year MTech Computer Science student, write professional job application emails.
 
 Generate a personalized job application email with the following requirements:
 
@@ -68,26 +131,40 @@ CONTACT INFORMATION:
 - Company: ${company}
 - Role: ${role}
 
+CANDIDATE PROFILE (Shreyash Dubey):
+- Education: Final year MTech Computer Science student
+- Key Achievements: Smart India Hackathon 2023 Winner, Innovation Hackathon 1st Runner Up
+- Experience: Full Stack Developer at Zoff Foods (Shark Tank brand) - optimized checkout reducing steps by 70%, DRDO intern - improved system efficiency by 23%
+- Technical Skills: Python, TypeScript, Next.js, React, Node.js, PHP, Docker, Kubernetes, AI/ML, Cybersecurity
+- Leadership: Built and managed TheCyberDelta.com with 10M+ user engagement
+- Competitive Programming: LeetCode 1600+ rating
+
 REQUIREMENTS:
 1. Keep the email under 120 words for better engagement
-2. Mention the recipient by name and reference their company/role
-3. Highlight relevant technical skills: React, Node.js, Python, Next.js, TypeScript
-4. Show enthusiasm for the specific company and role
-5. Include a clear call-to-action for job opportunities
-6. Maintain a professional yet enthusiastic tone
-7. Mention being a final year MTech CSE student
+2. Mention the recipient by name and reference their company/role specifically
+3. Highlight 2-3 most relevant technical skills based on the role
+4. Include 1-2 quantified achievements most relevant to the company/role
+5. Show genuine enthusiasm for the specific company and role WITHOUT using placeholder text like [mention specific area]
+6. Include a confident call-to-action for job opportunities
+7. Maintain a professional yet enthusiastic tone
+8. DO NOT include CGPA, minors, or academic details beyond "final year MTech CS student"
+
+CRITICAL INSTRUCTIONS:
+- NO placeholders like [mention X] or [company focus area] - write complete, ready-to-send content
+- Research and write about the company naturally without brackets or placeholder text
+- Make specific but general statements about the company that would apply to most tech companies
+- Focus on technical skills and proven results rather than academic achievements
 
 FORMAT YOUR RESPONSE EXACTLY LIKE THIS:
 SUBJECT: [Your subject line here]
 BODY: [Your complete email body here - include the full email content]
 
 IMPORTANT: 
-- The BODY section must contain the COMPLETE email content
-- Do not truncate or cut off the email body
-- Include the full email from greeting to closing
-- Make sure the email is complete and professional
-
-Make the email feel personal and genuine, not generic. Show that you've researched their company and are genuinely interested in their specific role.`
+- The email must be 100% complete and ready to send with ZERO placeholders
+- NO brackets [ ], NO incomplete sentences, NO references to job postings or platforms
+- Every word must be final - no [Platform], [mention], [company focus], etc.
+- Include full email from greeting to professional closing
+- Focus on impact and technical expertise over academic credentials`
   }
 
   private parseAIResponse(text: string): { subject: string; body: string } {
