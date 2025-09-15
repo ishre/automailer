@@ -29,7 +29,7 @@ Important access note: authentication is currently restricted to admin emails on
 
 1) Clone and install
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/ishre/automailer.git
 cd emailtracker
 npm install
 ```
